@@ -32,6 +32,8 @@ async def login(request: Request) -> Response:
         redirect_link = data.get('redirect') if data.get('redirect') else "/links"
         print(redirect_link)
         token = gen_session()
+        if type(data.get('token')) is not str:
+            return JSONResponse({'error': 'Invalid token', 'code': 403}, 403)
         if not tokens.find_one({'token': data.get('token')}):
             return JSONResponse({'error': 'Invalid token', 'code': 403}, 403)
         # tokens.find_one_and_delete({'token': data.get('token')})
@@ -58,6 +60,8 @@ async def login(request: Request) -> Response:
                 return JSONResponse({"url": redirect_link, "error": 'no_password', 'email': email,
                                      'keep': data.get('keep'), 'token': token})
 
+        if not tokens.find_one({'email': email, 'token': data.get('token')}):
+            return JSONResponse({'error': 'Invalid token', 'code': 403}, 403)
         if db.login.find_one({'username': email}) is None:
             return JSONResponse({'redirect': data['redirect'], "error": 'email_not_found', 'token': token})
         elif db.login.find_one({'username': email}).get('confirmed') == "false":
@@ -178,6 +182,10 @@ async def reset_password(request: Request) -> Response:
         return RedirectResponse('/login')
     else:
         data = await request.json()
+        if type(data.get('email')) is not str:
+            return JSONResponse({'error': 'Invalid email', 'code': 403}, 403)
+        if type(data.get('token')) is not str:
+            return JSONResponse({'error': 'Invalid token', 'code': 403}, 403)
         if db.tokens.find_one({'email': data.get('email'), 'token': data.get('token')}):
             db.tokens.find_one_and_delete({'email': data.get('email'), 'token': data.get('token')})
             db.login.find_one_and_update({'username': data.get('email')},
